@@ -1,0 +1,4 @@
+*.bin -text
+*.pck -text
+*.wasm -text
+jouer/* -text
