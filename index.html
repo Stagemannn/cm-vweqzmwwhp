@@ -76,6 +76,8 @@ a{color:var(--or)}
 .lieux{margin-top:clamp(26px,4vw,48px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .lieux figure{margin:0;background:var(--panneau);border-radius:14px;overflow:hidden}
 .lieux img,.lieux video{aspect-ratio:16/9;object-fit:cover}
+.lieux figure:first-child{grid-column:1/-1}
+.lieux figure:first-child img{aspect-ratio:21/9}
 .lieux figcaption{padding:16px 20px 20px;color:var(--doux);font-size:16px}
 .lieux strong{display:block;color:var(--encre);font-size:19px}
 
@@ -153,6 +155,7 @@ footer p{border-top:1px solid #ffffff26;padding-top:20px}
  <div class="lieux">
   <figure><img src="media/bar.webp" width="1600" height="900" loading="lazy" alt="Le bar du Larsen, son grand comptoir, ses tables hautes et son billard"><figcaption><strong>Le bar</strong>Une bière pour l'ambiance, un café pour la vitesse, et des clients qui attendent l'ouverture du prochain fût.</figcaption></figure>
   <figure><video data-auto muted loop playsinline preload="none" poster="media/billard.webp" width="1600" height="900" aria-label="Une partie de billard : la casse, puis un coup visé"><source src="media/billard.mp4" type="video/mp4"></video><figcaption><strong>Le billard</strong>Prends une queue au râtelier et joue, seul ou contre tes amis. Les boules roulent, se cognent et prennent l'effet comme en vrai.</figcaption></figure>
+  <figure><video data-auto muted loop playsinline preload="none" poster="media/flechettes.webp" width="1600" height="900" aria-label="Une partie de fléchettes : trois lancers sur la cible, puis un sur un client"><source src="media/flechettes.mp4" type="video/mp4"></video><figcaption><strong>Les fléchettes</strong>Un 301, seul ou contre tes amis. Tire la souris ou le stick vers toi, puis pousse d'un coup sec. Rien ne t'oblige à viser la cible.</figcaption></figure>
   <figure><img src="media/public.webp" width="1600" height="900" loading="lazy" alt="Des spectateurs goths et métalleux assis dans les gradins"><figcaption><strong>Le public</strong>Ils sont restés dans les gradins, persuadés que le rappel va avoir lieu. Tu peux leur parler.</figcaption></figure>
   <figure><img src="media/console.webp" width="1600" height="900" loading="lazy" alt="La console lumière GrandPA3, ses écrans et ses six touches"><figcaption><strong>La GrandPA3</strong>La console de la régie. Rainbow, strobe, dim, lumières de la salle, confettis, pan/tilt : six touches, zéro utilité, toutes indispensables.</figcaption></figure>
   <figure><img src="media/visseuse.webp" width="1600" height="900" loading="lazy" alt="Une visseuse rouge enroule un câble violet"><figcaption><strong>Les enrouleurs</strong>Tu commences avec un enrouleur bricolé en baguettes de batterie et manche de guitare. À force de tickets, tu finis avec une visseuse. La Milwattki avale les longs câbles.</figcaption></figure>
