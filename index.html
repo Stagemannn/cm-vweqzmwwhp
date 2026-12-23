@@ -199,7 +199,11 @@ footer p{border-top:1px solid #ffffff26;padding-top:20px}
 // Le jeu s'ouvre dans sa propre fenêtre, sans les autres onglets. Fenêtre refusée : le lien ouvre un onglet.
 for (const lien of document.querySelectorAll('.dl.web')) lien.addEventListener('click', e => {
   if (e.ctrlKey || e.shiftKey || e.metaKey) return;
-  if (window.open(lien.href, '_blank', `popup,left=${screen.availLeft || 0},top=${screen.availTop || 0},width=${screen.availWidth},height=${screen.availHeight}`)) e.preventDefault();
+  const {availLeft: x = 0, availTop: y = 0, availWidth: l, availHeight: h} = screen;
+  const jeu = window.open(lien.href, '_blank', `popup,left=${x},top=${y},width=${l},height=${h}`);
+  if (!jeu) return;
+  e.preventDefault();
+  try { jeu.moveTo(x, y); jeu.resizeTo(l, h); } catch {}  // tout l'écran, bordures comprises : une page ne peut pas « agrandir » une fenêtre
 });
 </script>
 </body>
