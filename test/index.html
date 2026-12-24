@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -50,17 +50,22 @@ body{background:#120d21;color:#f1eefc;overflow:hidden;touch-action:none;-webkit-
 <div id="tourne">Tourne ton téléphone : la scène est plus large que haute.</div>
 <script src="index.js"></script>
 <script>
-const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":11562404,"index.wasm":31796946},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"}, THREADS = true;
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":11563620,"index.wasm":31796946},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"}, THREADS = true;
 const $ = id => document.getElementById(id);
 // Réglages que le moteur Godot 4.8 demande lui-même pour son écran.
 const ECRAN = {alpha: false, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: 'default'};
 /* Téléphone : la mémoire graphique est courte, et le navigateur coupe l'image du jeu quand elle déborde. Liste d'effets à part, préparée
-   doucement, et image dessinée au plus à 2 points par pixel CSS. Coupé quand même : on relance une fois, encore plus léger. */
+   doucement, et image dessinée au plus à 2 points par pixel CSS. Coupé quand même : on relance, plus léger, deux fois au plus. */
 const TEL = matchMedia('(hover:none) and (pointer:coarse)').matches;
-const leger = +(sessionStorage.cmLeger || 0);
+const leger = window.cmLeger = +(sessionStorage.cmRepli || 0);  // le jeu s'allège aussi (main.frugal)
 if (TEL) {
-	const fin = Math.min(devicePixelRatio, leger ? 1 : 2);
+	const fin = Math.min(devicePixelRatio, [2, 1.5, 1][leger]);
 	Object.defineProperty(window, 'devicePixelRatio', {get: () => fin});
+	// Encoche et barre du bas, en parts de la largeur de l'écran : l'interface du jeu s'en écarte (web.gd).
+	const bords = document.createElement('div');
+	bords.style.cssText = 'position:fixed;visibility:hidden;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+	document.body.append(bords);
+	window.cmBords = () => { const s = getComputedStyle(bords), n = k => parseFloat(s[k]) || 0; return Math.max(n('paddingLeft'), n('paddingRight')) / innerWidth + ' ' + n('paddingBottom') / innerWidth; };
 }
 let atteint = 0;
 function avance(part, etape) {  // la barre ne recule jamais
@@ -200,15 +205,17 @@ async function relaisNeuf() {
 	return Promise.race([change, attends(8000).then(() => false)]);
 }
 
-let pretA = 0;
+let pretA = 0, cacheA = -1e9;
+addEventListener('visibilitychange', () => { cacheA = performance.now(); });
 /* Placé avant celui du moteur, qui n'afficherait qu'une alerte en anglais. */
 $('canvas').addEventListener('webglcontextlost', e => {
 	e.preventDefault();
 	e.stopImmediatePropagation();
 	window.cmPlaying = false;  // la partie est enregistrée au fur et à mesure : on peut recharger
+	const eteint = document.hidden || performance.now() - cacheA < 10000;
 	const jouait = pretA && performance.now() - pretA > 60000;  // perdu après coup : souvent parce que l'écran s'est éteint
-	if (TEL && !jouait && leger < 1) {
-		sessionStorage.cmLeger = leger + 1;
+	if (TEL && !jouait && leger < 2) {
+		sessionStorage.cmRepli = leger + 1;
 		return location.reload();
 	}
 	$('charge').hidden = false;
@@ -217,7 +224,10 @@ $('canvas').addEventListener('webglcontextlost', e => {
 	const boite = document.createElement('div'), b = document.createElement('button');
 	boite.id = 'choix';
 	b.textContent = jouait ? 'Reprendre' : 'Réessayer';
-	b.onclick = () => location.reload();
+	b.onclick = () => {
+		if (TEL && jouait && !eteint && leger < 2) sessionStorage.cmRepli = leger + 1;  // coupé en plein jeu, écran allumé : la mémoire
+		location.reload();
+	};
 	boite.append(b);
 	$('charge').append(boite);
 });
