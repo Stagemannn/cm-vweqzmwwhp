@@ -43,7 +43,7 @@ body{background:#120d21;color:#f1eefc;overflow:hidden;touch-action:none;font:17p
 </div>
 <script src="index.js"></script>
 <script>
-const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":11479920,"index.wasm":31796946},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"}, THREADS = true;
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":11554108,"index.wasm":31796946},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"}, THREADS = true;
 const $ = id => document.getElementById(id);
 // Réglages que le moteur Godot 4.8 demande lui-même pour son écran.
 const ECRAN = {alpha: false, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: 'default'};
@@ -171,6 +171,19 @@ function sansCarteGraphique() {
 	});
 }
 
+/* Une mise à jour change aussi le relais (relais.js) : on attend qu'il prenne la main, sinon l'ancien donnerait encore l'ancien jeu.
+   La sauvegarde n'est pas concernée : elle appartient à l'adresse du site, et survit à toutes les versions. */
+async function relaisNeuf() {
+	const sw = navigator.serviceWorker, reg = await sw?.getRegistration();
+	if (!reg || !sw.controller) return false;
+	const attends = ms => new Promise(r => setTimeout(r, ms));
+	const change = new Promise(r => sw.addEventListener('controllerchange', () => r(true), {once: true}));
+	await Promise.race([reg.update().catch(() => {}), attends(4000)]);
+	if (!reg.installing && !reg.waiting) return false;
+	avance(0.02, 'Mise à jour du jeu…');
+	return Promise.race([change, attends(8000).then(() => false)]);
+}
+
 async function lance() {
 	if (!document.createElement('canvas').getContext('webgl2'))
 		return echec('La 3D est désactivée dans ce navigateur', "Active l'accélération matérielle dans ses réglages, puis recharge la page.");
@@ -187,12 +200,17 @@ async function lance() {
 		return echec('Ce navigateur ne peut pas lancer le jeu', 'Essaie avec une version récente de Chrome, Edge, Opera ou Firefox. Il manque : ' + manque.join(', '));
 	}
 	delete sessionStorage.cmRecharge;
+	if (!sessionStorage.cmMaj && await relaisNeuf().catch(() => false)) {
+		sessionStorage.cmMaj = 1;  // une seule fois : jamais de rechargements en boucle
+		return location.reload();
+	}
+	delete sessionStorage.cmMaj;
 	if (!document.createElement('canvas').getContext('webgl2', {failIfMajorPerformanceCaveat: true})) await sansCarteGraphique();
 	avance(0.02, 'Téléchargement du jeu…');
 	let recu = 0, fait = 0;
 	const moteur = new Engine({...CONFIG, onProgress: (n, total) => { if (total > 0) { recu = Math.min(0.99, n / total); montre(); } }});
 	const montre = () => avance(0.02 + recu * 0.4 + fait * 0.43, recu < 1 ? 'Téléchargement du jeu…' : 'Branchement des projecteurs…');
-	window.cmReady = () => { console.log('jeu prêt en ' + Math.round(performance.now() / 1000) + ' s'); avance(1, 'Prêt'); $('charge').classList.add('fini'); setTimeout(() => $('charge').remove(), 600); $('canvas').focus(); };
+	window.cmReady = () => { console.log('jeu prêt (' + CONFIG.fileSizes[CONFIG.executable + '.pck'] + ') en ' + Math.round(performance.now() / 1000) + ' s'); avance(1, 'Prêt'); $('charge').classList.add('fini'); setTimeout(() => $('charge').remove(), 600); $('canvas').focus(); };
 	const pret = moteur.init(CONFIG.executable);
 	const pack = CONFIG.executable + '.pck';
 	const telecharge = Promise.all([pret, moteur.preloadFile(pack, pack)]).then(() => { recu = 1; montre(); });
