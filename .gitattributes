@@ -2,3 +2,4 @@
 *.pck -text
 *.wasm -text
 jouer/* -text
+test/* -text
