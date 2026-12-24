@@ -50,14 +50,29 @@ body{background:#120d21;color:#f1eefc;overflow:hidden;touch-action:none;-webkit-
 <div id="tourne">Tourne ton téléphone : la scène est plus large que haute.</div>
 <script src="index.js"></script>
 <script>
-const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":11563620,"index.wasm":31796946},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"}, THREADS = true;
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":11563668,"index.wasm":31796946},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"}, THREADS = true;
 const $ = id => document.getElementById(id);
 // Réglages que le moteur Godot 4.8 demande lui-même pour son écran.
 const ECRAN = {alpha: false, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: 'default'};
 /* Téléphone : la mémoire graphique est courte, et le navigateur coupe l'image du jeu quand elle déborde. Liste d'effets à part, préparée
-   doucement, et image dessinée au plus à 2 points par pixel CSS. Coupé quand même : on relance, plus léger, deux fois au plus. */
+   doucement, et image dessinée au plus à 2 points par pixel CSS. Coupé quand même : on relance avec une image moins fine, deux fois au plus. */
 const TEL = matchMedia('(hover:none) and (pointer:coarse)').matches;
-const leger = window.cmLeger = +(sessionStorage.cmRepli || 0);  // le jeu s'allège aussi (main.frugal)
+/* Le cran est retenu pour ce téléphone, jusqu'à la version suivante du jeu. Coupé sans même un message (Safari ferme la page) : on le voit
+   au témoin resté allumé, qu'on éteint dès que la page est quittée ou cachée. */
+const version = CONFIG.fileSizes[CONFIG.executable + '.pck'];
+const repli = JSON.parse(localStorage.cmRepli || '{}');
+let leger = TEL && repli.version === version ? repli.cran : 0, coupure = sessionStorage.cmCoupure || '';
+function allege(code) {
+	leger = Math.min(2, leger + 1);
+	localStorage.cmRepli = JSON.stringify({version, cran: leger});
+	sessionStorage.cmCoupure = coupure = code + '-' + leger;
+}
+if (TEL && sessionStorage.cmTemoin) allege('P' + sessionStorage.cmTemoin);
+delete sessionStorage.cmTemoin;
+const temoin = () => { if (TEL && !document.hidden && atteint === 1) sessionStorage.cmTemoin = window.cmPlaying ? 'jeu' : 'menu'; else delete sessionStorage.cmTemoin; };
+setInterval(temoin, 1000);
+addEventListener('visibilitychange', temoin);
+addEventListener('pagehide', () => { delete sessionStorage.cmTemoin; });
 if (TEL) {
 	const fin = Math.min(devicePixelRatio, [2, 1.5, 1][leger]);
 	Object.defineProperty(window, 'devicePixelRatio', {get: () => fin});
@@ -88,7 +103,7 @@ async function effets(progres) {  // rend la main dès que ceux du menu sont pr�
 	const rep = await fetch(TEL ? 'effets_tel.bin' : 'effets.bin');
 	if (!rep.ok) return;
 	const {l, s, p, menu} = await new Response(rep.body.pipeThrough(new DecompressionStream('gzip'))).json();
-	if (leger) p.length = menu;  // le reste se fera à la demande, en jeu
+	if (TEL) p.length = menu;  // le reste se fera à la demande : préparé d'avance, il étouffait l'iPhone au lancement de la partie
 	const code = i => { let n = -1; return s[i].map(d => l[n += d + 1]).join('\n'); };
 	const gl = $('canvas').getContext('webgl2', ECRAN);  // le moteur recevra ce même contexte
 	const para = gl.getExtension('KHR_parallel_shader_compile');  // absent de Firefox : là, on suit l'avancée avec des jalons
@@ -215,7 +230,7 @@ $('canvas').addEventListener('webglcontextlost', e => {
 	const eteint = document.hidden || performance.now() - cacheA < 10000;
 	const jouait = pretA && performance.now() - pretA > 60000;  // perdu après coup : souvent parce que l'écran s'est éteint
 	if (TEL && !jouait && leger < 2) {
-		sessionStorage.cmRepli = leger + 1;
+		allege('G' + (pretA ? Math.round((performance.now() - pretA) / 1000) : 'x'));
 		return location.reload();
 	}
 	$('charge').hidden = false;
@@ -225,7 +240,7 @@ $('canvas').addEventListener('webglcontextlost', e => {
 	boite.id = 'choix';
 	b.textContent = jouait ? 'Reprendre' : 'Réessayer';
 	b.onclick = () => {
-		if (TEL && jouait && !eteint && leger < 2) sessionStorage.cmRepli = leger + 1;  // coupé en plein jeu, écran allumé : la mémoire
+		if (TEL && jouait && !eteint && leger < 2) allege('J');  // coupé en plein jeu, écran allumé : la mémoire
 		location.reload();
 	};
 	boite.append(b);
@@ -257,6 +272,8 @@ async function lance() {
 	}
 	delete sessionStorage.cmMaj;
 	if (!document.createElement('canvas').getContext('webgl2', {failIfMajorPerformanceCaveat: true})) await sansCarteGraphique();
+	if (coupure) $('note').textContent = `Ton téléphone a manqué de mémoire : le jeu redémarre avec une image un peu moins fine. Ta partie est enregistrée. (code ${coupure})`;
+	delete sessionStorage.cmCoupure;
 	avance(0.02, 'Téléchargement du jeu…');
 	let recu = 0, fait = 0;
 	const moteur = new Engine({...CONFIG, onProgress: (n, total) => { if (total > 0) { recu = Math.min(0.99, n / total); montre(); } }});
